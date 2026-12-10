@@ -315,7 +315,11 @@ echo "============================================================"
 echo "STEP 7: Find brainstem crop"
 echo "============================================================"
 
-read X0 XS Y0 YS Z0 ZS <<< "$(fslstats "$BOX_NATIVE" -w)"
+read -r X0 XS Y0 YS Z0 ZS <<< "$(fslstats "$BOX_NATIVE" -w)"
+if [[ -z "${X0:-}" || "$XS" -le 0 || "$YS" -le 0 || "$ZS" -le 0 ]]; then
+    echo "ERROR: Brainstem Navigator box is empty after transformation." >&2
+    exit 1
+fi
 
 echo ""
 echo "Native brainstem bounding box:"
@@ -323,24 +327,32 @@ echo "X: $X0 $XS"
 echo "Y: $Y0 $YS"
 echo "Z: $Z0 $ZS"
 
-
 # ============================================================
-# ADD PADDING
+# ADD PADDING AND CLIP TO IMAGE BOUNDS
 # ============================================================
 
 PAD="${BRAINSTEM_CROP_PADDING_VOXELS:-10}"
+[[ "$PAD" =~ ^[0-9]+$ ]] || { echo "Padding must be a non-negative integer." >&2; exit 2; }
 
-X0=$((X0-PAD))
-Y0=$((Y0-PAD))
-Z0=$((Z0-PAD))
+NX=$(fslval "$T1_1MM" dim1)
+NY=$(fslval "$T1_1MM" dim2)
+NZ=$(fslval "$T1_1MM" dim3)
 
-XS=$((XS+2*PAD))
-YS=$((YS+2*PAD))
-ZS=$((ZS+2*PAD))
+X1=$((X0 + XS)); Y1=$((Y0 + YS)); Z1=$((Z0 + ZS))
+X0=$((X0 - PAD)); Y0=$((Y0 - PAD)); Z0=$((Z0 - PAD))
+X1=$((X1 + PAD)); Y1=$((Y1 + PAD)); Z1=$((Z1 + PAD))
 
-[ "$X0" -lt 0 ] && X0=0
-[ "$Y0" -lt 0 ] && Y0=0
-[ "$Z0" -lt 0 ] && Z0=0
+(( X0 < 0 )) && X0=0
+(( Y0 < 0 )) && Y0=0
+(( Z0 < 0 )) && Z0=0
+(( X1 > NX )) && X1=$NX
+(( Y1 > NY )) && Y1=$NY
+(( Z1 > NZ )) && Z1=$NZ
+
+XS=$((X1 - X0)); YS=$((Y1 - Y0)); ZS=$((Z1 - Z0))
+(( XS > 0 && YS > 0 && ZS > 0 )) || { echo "ERROR: Clipped brainstem crop has zero size." >&2; exit 1; }
+
+echo "Clipped crop: start=($X0,$Y0,$Z0), size=($XS,$YS,$ZS)"
 
 
 # ============================================================
