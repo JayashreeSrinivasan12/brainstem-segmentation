@@ -23,9 +23,7 @@ T1="$(realpath "$T1")"; MT="$(realpath "$MT")"; PD="$(realpath "$PD")"; R1="$(re
 OUT="$(mkdir -p "$OUT" && realpath "$OUT")"
 BASE="$OUT"; INPUT="$OUT/input"; SUBJECTS="$OUT/freesurfer_subjects"; MRI="$SUBJECTS/mri"; STATS="$SUBJECTS/stats"
 
-# Set SPM_DIR to your actual SPM12 installation, e.g.:
-# export SPM_DIR=/path/to/spm12
-SPM_DIR="${SPM_DIR:-}"
+# SPM_DIR is retained from the required --spm-dir argument above.
 
 # Set MATLAB_CMD if MATLAB is not on PATH.
 MATLAB_CMD="${MATLAB_CMD:-matlab}"
