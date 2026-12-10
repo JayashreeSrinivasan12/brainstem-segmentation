@@ -13,21 +13,30 @@ set -Eeuo pipefail
 # original population-shared mmMoG algorithm.
 # ================================================================
 
-BASE="/data/MyDrive/brainstem_Harvard"
-INPUT="${BASE}/input"
-SUBJECT="${BASE}/freesurfer_subjects/brainstem01"
-MRI="${SUBJECT}/mri"
-STATS="${SUBJECT}/stats"
-OUT="${BASE}/Lambert_SPM_pipeline"
-
-T1="${INPUT}/MppcaDenoised_sM701013-095926-00001-00288-1_RFSC_T1w_WLS1fit_TEzero.nii"
-MT="${INPUT}/MppcaDenoised_sM701013-095926-00001-00288-1_RFSC_MTsat.nii"
-PD="${INPUT}/MppcaDenoised_sM701013-095926-00001-00288-1_RFSC_PD.nii"
-R1="${INPUT}/MppcaDenoised_sM701013-095926-00001-00288-1_RFSC_R1.nii"
-R2S="${INPUT}/MppcaDenoised_sM701013-095926-00001-00288-1_RFSC_R2s_WLS1.nii"
-
-SPM_LAUNCHER="/cvmfs/neurodesk.ardc.edu.au/containers/spm12_r7771_20260708/run_spm12.sh"
-MCR_ROOT="/opt/mcr/v97/"
+# Supply image paths and installation locations at runtime.
+usage() { echo "Usage: $0 --t1 <T1> --mt <MTsat> --pd <PD> --r1 <R1> --r2star <R2star> --out-dir <output> --spm-launcher <launcher> --mcr-root <MCR>"; }
+T1=""; MT=""; PD=""; R1=""; R2S=""; OUT=""; SPM_LAUNCHER="${SPM_LAUNCHER:-}"; MCR_ROOT="${MCR_ROOT:-}"
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --t1) T1="${2:?Missing --t1}"; shift 2 ;;
+    --mt) MT="${2:?Missing --mt}"; shift 2 ;;
+    --pd) PD="${2:?Missing --pd}"; shift 2 ;;
+    --r1) R1="${2:?Missing --r1}"; shift 2 ;;
+    --r2star) R2S="${2:?Missing --r2star}"; shift 2 ;;
+    --out-dir) OUT="${2:?Missing --out-dir}"; shift 2 ;;
+    --spm-launcher) SPM_LAUNCHER="${2:?Missing --spm-launcher}"; shift 2 ;;
+    --mcr-root) MCR_ROOT="${2:?Missing --mcr-root}"; shift 2 ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "Unknown argument: $1" >&2; usage >&2; exit 2 ;;
+  esac
+done
+[[ -n "$T1" && -n "$MT" && -n "$PD" && -n "$R1" && -n "$R2S" && -n "$OUT" && -n "$SPM_LAUNCHER" && -n "$MCR_ROOT" ]] || { usage >&2; exit 2; }
+for f in "$T1" "$MT" "$PD" "$R1" "$R2S"; do [[ -f "$f" ]] || { echo "Missing input: $f" >&2; exit 1; }; done
+[[ -x "$SPM_LAUNCHER" ]] || { echo "SPM launcher is not executable: $SPM_LAUNCHER" >&2; exit 1; }
+[[ -d "$MCR_ROOT" ]] || { echo "MCR directory not found: $MCR_ROOT" >&2; exit 1; }
+T1="$(realpath "$T1")"; MT="$(realpath "$MT")"; PD="$(realpath "$PD")"; R1="$(realpath "$R1")"; R2S="$(realpath "$R2S")"
+OUT="$(mkdir -p "$OUT" && realpath "$OUT")"
+BASE="$OUT"; INPUT="$OUT/input"; SUBJECT="$OUT/freesurfer_subjects"; MRI="$SUBJECT/mri"; STATS="$SUBJECT/stats"
 
 mkdir -p "$MRI" "$STATS" "$OUT"/{01_baseline_spm,03_gaussian,04_custom_tpm,05_custom_spm,logs}
 LOG="$OUT/logs/pipeline.log"
