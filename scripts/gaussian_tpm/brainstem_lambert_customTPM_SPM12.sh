@@ -1,36 +1,27 @@
-#!/usr/bin/env bash
-set -Eeuo pipefail
-
-# =====================================================================
-# SINGLE-SUBJECT BRAINSTEM PIPELINE
-#
-# PASS 1: SPM12 standard TPM segmentation of T1 (baseline GM/WM/CSF)
-# PASS 2: SynthStrip + SynthSeg brainstem label 16
-# PASS 3: Brainstem + surrounding shell MTsat/PD Gaussian mixture
-# PASS 4: Manually map four Gaussian components to four brainstem
-#         tissue classes; merge the remaining two into non-brainstem
-# PASS 5: Build a five-volume custom TPM and run SPM12 New Segment
-#         using MTsat + PD as two channels.
-#
-# Scientific scope:
-# Single-subject, Lambert-inspired implementation. It is NOT the
-# original population-shared mmMoG/TPM estimation.
-# Component-to-anatomy mapping is deliberately manual; a GMM does not
-# know which component is PAG, reticular GM, GM or WM.
-# =====================================================================
-
-BASE="/data/MyDrive/brainstem_Harvard"
-INPUT="${BASE}/input"
-SUBJECTS="${BASE}/freesurfer_subjects/brainstem01"
-MRI="${SUBJECTS}/mri"
-STATS="${SUBJECTS}/stats"
-OUT="${BASE}/Lambert_SPM_pipeline"
-
-T1="${INPUT}/MppcaDenoised_sM701013-095926-00001-00288-1_RFSC_T1w_WLS1fit_TEzero.nii"
-MT="${INPUT}/MppcaDenoised_sM701013-095926-00001-00288-1_RFSC_MTsat.nii"
-PD="${INPUT}/MppcaDenoised_sM701013-095926-00001-00288-1_RFSC_PD.nii"
-R1="${INPUT}/MppcaDenoised_sM701013-095926-00001-00288-1_RFSC_R1.nii"
-R2S="${INPUT}/MppcaDenoised_sM701013-095926-00001-00288-1_RFSC_R2s_WLS1.nii"
+# All subject data paths are supplied at runtime; no personal paths or filenames are embedded.
+usage() {
+  echo "Usage: $0 --t1 <T1> --mt <MTsat> --pd <PD> --r1 <R1> --r2star <R2star> --out-dir <output> --spm-dir <SPM12>"
+}
+T1=""; MT=""; PD=""; R1=""; R2S=""; OUT=""; SPM_DIR="${SPM_DIR:-}"
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --t1) T1="${2:?Missing --t1}"; shift 2 ;;
+    --mt) MT="${2:?Missing --mt}"; shift 2 ;;
+    --pd) PD="${2:?Missing --pd}"; shift 2 ;;
+    --r1) R1="${2:?Missing --r1}"; shift 2 ;;
+    --r2star) R2S="${2:?Missing --r2star}"; shift 2 ;;
+    --out-dir) OUT="${2:?Missing --out-dir}"; shift 2 ;;
+    --spm-dir) SPM_DIR="${2:?Missing --spm-dir}"; shift 2 ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "Unknown argument: $1" >&2; usage >&2; exit 2 ;;
+  esac
+done
+[[ -n "$T1" && -n "$MT" && -n "$PD" && -n "$R1" && -n "$R2S" && -n "$OUT" && -n "$SPM_DIR" ]] || { usage >&2; exit 2; }
+for f in "$T1" "$MT" "$PD" "$R1" "$R2S"; do [[ -f "$f" ]] || { echo "Missing input: $f" >&2; exit 1; }; done
+[[ -d "$SPM_DIR" ]] || { echo "SPM12 directory not found: $SPM_DIR" >&2; exit 1; }
+T1="$(realpath "$T1")"; MT="$(realpath "$MT")"; PD="$(realpath "$PD")"; R1="$(realpath "$R1")"; R2S="$(realpath "$R2S")"; SPM_DIR="$(realpath "$SPM_DIR")"
+OUT="$(mkdir -p "$OUT" && realpath "$OUT")"
+BASE="$OUT"; INPUT="$OUT/input"; SUBJECTS="$OUT/freesurfer_subjects"; MRI="$SUBJECTS/mri"; STATS="$SUBJECTS/stats"
 
 # Set SPM_DIR to your actual SPM12 installation, e.g.:
 # export SPM_DIR=/path/to/spm12
