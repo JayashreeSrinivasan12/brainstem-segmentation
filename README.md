@@ -34,6 +34,10 @@ Both require T1, MTsat, PD, R1, and R2* images plus an output directory. The lau
 
 These scripts implement a **single-subject, Lambert-inspired adaptation**, not the original population-shared mmMoG/TPM method. GMM component-to-anatomy mapping is manual and requires independent review; component numbers do not intrinsically identify PAG, reticular grey matter, or white matter.
 
+## Archived scripts
+
+An earlier IIT-labelled fast script is preserved under `archive/legacy/` for traceability. It is disabled by default because its crop-to-full-volume restoration uses an identity FLIRT transform and is not reliable. Do not use it for analysis; use the corrected T1-only pipeline instead.
+
 ## Dependencies
 
 Typical dependencies include:
