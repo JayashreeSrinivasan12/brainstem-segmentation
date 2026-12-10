@@ -41,20 +41,37 @@ set -euo pipefail
 # USER PATHS
 # ============================================================
 
-T1="/data/MyDrive/s2024-08-13_13-58-141719-00001-00288-1.nii"
-
-NAV="/data/MyDrive/BrainstemNavigatorv1.0/1.0"
-
-OUT="/data/MyDrive/Brainstem_WM_30min"
+T1=""
+NAV=""
+OUT=""
+usage(){ echo "Usage: $0 --t1 <T1.nii[.gz]> --navigator-dir <BrainstemNavigator_dir> --out-dir <output_dir>"; }
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --t1) T1="${2:?Missing --t1 value}"; shift 2 ;;
+    --navigator-dir) NAV="${2:?Missing --navigator-dir value}"; shift 2 ;;
+    --out-dir) OUT="${2:?Missing --out-dir value}"; shift 2 ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "Unknown argument: $1" >&2; usage >&2; exit 2 ;;
+  esac
+done
+[[ -n "$T1" && -n "$NAV" && -n "$OUT" ]] || { usage >&2; exit 2; }
+[[ -f "$T1" ]] || { echo "T1 image not found: $T1" >&2; exit 1; }
+[[ -d "$NAV" ]] || { echo "Brainstem Navigator directory not found: $NAV" >&2; exit 1; }
+mkdir -p "$OUT"
+T1="$(realpath "$T1")"; NAV="$(realpath "$NAV")"; OUT="$(realpath "$OUT")"
 
 
 # ============================================================
 # SOFTWARE
 # ============================================================
 
-module load fsl/6.0.7.22
-module load freesurfer/8.2.0
-module load ants/2.6.5
+# Optional cluster module loading: set LOAD_MODULES=1 in an environment with Lmod/Environment Modules.
+if [[ "${LOAD_MODULES:-0}" == "1" ]]; then
+  command -v module >/dev/null 2>&1 || { echo "module command unavailable" >&2; exit 1; }
+  module load "fsl/${FSL_VERSION:-6.0.7.22}"
+  module load "freesurfer/${FREESURFER_VERSION:-8.2.0}"
+  module load "ants/${ANTS_VERSION:-2.6.5}"
+fi
 
 export ITK_GLOBAL_DEFAULT_NUMBER_OF_THREADS=2
 
@@ -311,7 +328,7 @@ echo "Z: $Z0 $ZS"
 # ADD PADDING
 # ============================================================
 
-PAD=10
+PAD="${BRAINSTEM_CROP_PADDING_VOXELS:-10}"
 
 X0=$((X0-PAD))
 Y0=$((Y0-PAD))
